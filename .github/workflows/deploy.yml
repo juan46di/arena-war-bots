@@ -1,0 +1,171 @@
+name: CI/CD - Deploy VPS
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+  workflow_dispatch:
+
+concurrency:
+  group: vps-deploy
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Build y Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar, verificar, testear y compilar backend
+        run: |
+          if [ -f package.json ]; then
+            echo "::group::Backend CI"
+            npm ci
+            npm run typecheck
+            npm test
+            npm run build
+            echo "::endgroup::"
+          else
+            echo "::notice::No se encontró package.json en la raíz; se omite build de backend."
+          fi
+
+      - name: Instalar y compilar frontend (si existe)
+        run: |
+          if [ -f frontend/package.json ]; then
+            echo "::group::Frontend Build"
+            cd frontend
+            npm ci
+            npm run build
+            echo "::endgroup::"
+          else
+            echo "::notice::No se encontró frontend/package.json; se omite build de frontend."
+          fi
+
+      - name: Empaquetar artefactos de runtime
+        run: |
+          mkdir -p deploy-bundle
+          if [ -d dist ]; then
+            cp -r dist deploy-bundle/dist
+          fi
+          for file in package.json package-lock.json ecosystem.config.cjs; do
+            if [ -f "$file" ]; then
+              cp "$file" deploy-bundle/
+            fi
+          done
+          if [ -d frontend/dist ]; then
+            mkdir -p deploy-bundle/frontend
+            cp -r frontend/dist deploy-bundle/frontend/dist
+          fi
+          ls -la deploy-bundle
+
+      - name: Subir artefacto de despliegue
+        uses: actions/upload-artifact@v4
+        with:
+          name: deploy-bundle
+          path: deploy-bundle/
+          retention-days: 1
+
+  deploy:
+    name: Desplegar en VPS
+    needs: ci
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Verificar secretos de VPS
+        id: check_secrets
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$VPS_HOST" ]; then
+            echo "::warning::Secret VPS_HOST no está configurado. Se omite el despliegue hasta configurar VPS_HOST, VPS_USER y VPS_SSH_KEY en GitHub Secrets."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "::error::Faltan secretos obligatorios (VPS_USER o VPS_SSH_KEY) mientras VPS_HOST sí está definido."
+            exit 1
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Descargar artefacto de despliegue
+        if: steps.check_secrets.outputs.skip != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: deploy-bundle
+          path: deploy-bundle
+
+      - name: Configurar clave SSH
+        if: steps.check_secrets.outputs.skip != 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          PORT="${VPS_PORT:-22}"
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Sincronizar archivos y reiniciar servicio en VPS
+        if: steps.check_secrets.outputs.skip != 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
+        run: |
+          PORT="${VPS_PORT:-22}"
+          APP_DIR="${VPS_APP_DIR:-/var/www/arena-war-bots}"
+          SSH_OPTS="-i ~/.ssh/id_deploy -p $PORT -o StrictHostKeyChecking=accept-new"
+
+          ssh $SSH_OPTS "$VPS_USER@$VPS_HOST" "mkdir -p '$APP_DIR'"
+
+          if [ -d deploy-bundle/dist ]; then
+            ssh $SSH_OPTS "$VPS_USER@$VPS_HOST" "mkdir -p '$APP_DIR/dist'"
+            rsync -az --delete -e "ssh $SSH_OPTS" deploy-bundle/dist/ "$VPS_USER@$VPS_HOST:$APP_DIR/dist/"
+          fi
+
+          for file in package.json package-lock.json ecosystem.config.cjs; do
+            if [ -f "deploy-bundle/$file" ]; then
+              rsync -az -e "ssh $SSH_OPTS" "deploy-bundle/$file" "$VPS_USER@$VPS_HOST:$APP_DIR/$file"
+            fi
+          done
+
+          if [ -d deploy-bundle/frontend/dist ]; then
+            ssh $SSH_OPTS "$VPS_USER@$VPS_HOST" "mkdir -p '$APP_DIR/frontend/dist'"
+            rsync -az --delete -e "ssh $SSH_OPTS" deploy-bundle/frontend/dist/ "$VPS_USER@$VPS_HOST:$APP_DIR/frontend/dist/"
+          fi
+
+          ssh $SSH_OPTS "$VPS_USER@$VPS_HOST" "APP_DIR='$APP_DIR' bash -s" <<'EOF'
+            set -euo pipefail
+            cd "$APP_DIR"
+            if [ -f package.json ]; then
+              npm ci --omit=dev
+              pm2 startOrReload ecosystem.config.cjs --update-env
+              pm2 save
+              sleep 2
+              curl -fsS http://127.0.0.1:3004/health
+              echo ""
+              echo "Despliegue completado correctamente."
+            else
+              echo "No hay package.json en $APP_DIR; se omite reinicio de PM2."
+            fi
+          EOF
