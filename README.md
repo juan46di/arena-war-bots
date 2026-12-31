@@ -92,18 +92,18 @@ Backend core del **Módulo 4 (Arena de Combate 1v1 y RNG)** del sistema distribu
 | :--- | :--- | :--- | :--- |
 | — | `GET /health` | Implementada | Estado del servicio y de la conexión a MongoDB. |
 | — | `GET /api/v1/arena` | Implementada | Información base del módulo y estado operativo. |
-| **31** | `POST /api/v1/arena/combates/crear` | Próxima rama | Crea la sala 1v1 y guarda snapshots de alineación desde M3. |
-| **32** | `POST /api/v1/arena/combates/ejecutar-asalto` | Próxima rama | Ejecuta un asalto con RNG en servidor y registra el evento. |
-| **33** | `GET /api/v1/arena/combates/:id/estado` | Próxima rama | Devuelve estado actual, marcador, asalto y snapshots de HP. |
-| **34** | `POST /api/v1/arena/combates/:id/finalizar` | Próxima rama | Cierra el combate validando coincidencia de `:id` y `combate_id`. |
-| **39** | `POST /api/v1/arena/simulacion/rapida` | Próxima rama | Ejecuta 100 combates sintéticos en memoria sin escribir en BD. |
+| **31** | `POST /api/v1/arena/combates/crear` | Implementada | Crea la sala 1v1 y guarda snapshots de alineación desde M3. |
+| **32** | `POST /api/v1/arena/combates/ejecutar-asalto` | Implementada | Ejecuta un asalto con RNG en servidor y registra el evento. |
+| **33** | `GET /api/v1/arena/combates/:id/estado` | Implementada | Devuelve estado actual, marcador, asalto y snapshots de HP. |
+| **34** | `POST /api/v1/arena/combates/:id/finalizar` | Implementada | Cierra el combate validando coincidencia de `:id` y `combate_id`. |
+| **39** | `POST /api/v1/arena/simulacion/rapida` | Implementada | Ejecuta 100 combates sintéticos en memoria sin escribir en BD. |
 
 ## Conceptos de Programación y Patrones Aplicados
 
 - **Enums de dominio (`src/domain/enums.ts`):** `EstadoCombate`, `MotivoCierre`, `EstadoLiquidacion`, `TipoPieza`, `EventoWebhook`, `EstadoSuscripcion`.
 - **Singleton (`src/config/`):** `ConfiguracionApp` (variables de entorno tipadas) y `ConexionMongoDB` (conexión única a MongoDB Atlas).
 - **Repository (`src/infrastructure/database/repositories/`):** `RepositorioBase<T>` genérico y repositorios concretos por colección para desacoplar la lógica de negocio de Mongoose.
-- **Clausuras (`Closures`), Generadores (`Generators`) y `Strategy`:** previstos en la rama del motor RNG (`feature/juan-motor-rng-strategy`) para el cálculo estocástico, desgaste y simulación perezosa de combates.
+- **Clausuras (`Closures`), Generadores (`Generators`) y `Strategy`:** implementados en `src/domain/engine/` (`clausuras.ts`, `generadores.ts`, `estrategias/`) para el cálculo estocástico, desgaste y simulación perezosa de combates.
 
 ## Instalación y Uso
 
@@ -154,9 +154,9 @@ Para los detalles de infraestructura y configuración del servidor, consulta [de
 
 - **Ramas base:** `main` (producción) y `develop` (integración). No se realizan commits ni pushes directos a ninguna de las dos.
 - **Ramas feature:** nacen de `develop` y se integran vía Pull Request con revisión:
-  1. `feature/juan-setup-bd-enums` — base del backend, Singletons, enums, modelos/índices y `RepositorioBase<T>`.
-  2. `feature/juan-motor-rng-strategy` — clausuras RNG/desgaste, generador, patrón `Strategy` y pruebas del motor.
-  3. `feature/juan-apis-combate` — APIs 31, 32, 33 y 34.
-  4. `feature/juan-simulacion-rapida` — API 39 en memoria.
-  5. `feature/juan-validaciones-qa` — validaciones adicionales y soporte QA.
+  1. `feature/setup-bd-enums` — base del backend, Singletons, enums, modelos/índices y `RepositorioBase<T>`.
+  2. `feature/motor-rng-strategy` — clausuras RNG/desgaste, generador, patrón `Strategy` y pruebas del motor.
+  3. `feature/apis-combate` — APIs 31, 32, 33 y 34.
+  4. `feature/simulacion-rapida` — API 39 en memoria.
+  5. `feature/validaciones-qa` — validaciones adicionales y soporte QA.
 - **Commits:** formato **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`).

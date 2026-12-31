@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express, { type Express, type Request, type Response } from 'express';
 import type { CombateService } from '../../application/services/CombateService';
+import type { SimulacionService } from '../../application/services/SimulacionService';
 import { ConfiguracionApp } from '../../config/ConfiguracionApp';
 import { ConexionMongoDB } from '../../config/ConexionMongoDB';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler';
@@ -8,6 +9,7 @@ import { crearArenaRoutes } from './routes/arena.routes';
 
 export interface IOpcionesCrearApp {
   combateService?: CombateService;
+  simulacionService?: SimulacionService;
 }
 
 export function crearApp(opciones: IOpcionesCrearApp = {}): Express {
@@ -31,7 +33,10 @@ export function crearApp(opciones: IOpcionesCrearApp = {}): Express {
     });
   });
 
-  app.use('/api/v1/arena', crearArenaRoutes(opciones.combateService));
+  app.use(
+    '/api/v1/arena',
+    crearArenaRoutes(opciones.combateService, opciones.simulacionService)
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -106,13 +106,14 @@ function crearAppDePrueba() {
 }
 
 describe('APIs HTTP de combate (31, 32, 33 y 34)', () => {
-  it('GET /api/v1/arena reporta APIs 31-34 activas y solo API 39 pendiente', async () => {
+  it('GET /api/v1/arena reporta APIs 31-34 y 39 activas sin pendientes', async () => {
     const app = crearAppDePrueba();
     const res = await request(app).get('/api/v1/arena');
 
     expect(res.status).toBe(200);
-    expect(res.body.rutas_activas).toHaveLength(4);
-    expect(res.body.rutas_pendientes).toEqual(['POST /api/v1/arena/simulacion/rapida (API 39)']);
+    expect(res.body.rutas_activas).toHaveLength(5);
+    expect(res.body.rutas_activas).toContain('POST /api/v1/arena/simulacion/rapida (API 39)');
+    expect(res.body.rutas_pendientes).toEqual([]);
   });
 
   it('ejecuta el flujo completo 1v1: crear -> estado -> ejecutar-asalto -> finalizar', async () => {
