@@ -16,6 +16,14 @@ Backend core del **Módulo 4 (Arena de Combate 1v1 y RNG)** del sistema distribu
 ```text
 .
 ├── .env.example
+├── .github/
+│   └── workflows/
+│       └── deploy.yml                 # CI/CD automático hacia el VPS (develop y main)
+├── deploy/
+│   ├── nginx.conf                     # Plantilla Nginx (frontend/dist + proxy /api -> :3004)
+│   └── VPS_SETUP.md                   # Guía de configuración inicial del VPS
+├── ecosystem.config.cjs               # Configuración de PM2 para el backend
+├── frontend/                          # Frontend web (por agregar; ver sección CI/CD)
 ├── package.json
 ├── tsconfig.json
 ├── vitest.config.ts
@@ -125,6 +133,22 @@ npm start          # Ejecuta la compilación de producción (dist/index.js)
 npm test           # Ejecuta la suite de pruebas unitarias con Vitest
 npm run test:watch # Ejecuta Vitest en modo observador
 ```
+
+## Frontend y Despliegue Automático (CI/CD)
+
+Cada `push` o merge de Pull Request hacia `develop` o `main` ejecuta el pipeline [.github/workflows/deploy.yml](.github/workflows/deploy.yml):
+
+1. En **GitHub Actions** se ejecutan `npm ci`, `npm run typecheck`, `npm test` y `npm run build` del backend (y el build del frontend si existe `frontend/package.json`).
+2. Si todo pasa, se sincronizan **únicamente los artefactos compilados** al VPS mediante SSH/`rsync`, se recarga PM2 (`ecosystem.config.cjs`) y se valida `GET /health`.
+
+Para que el **frontend se integre y despliegue automáticamente** sin tocar el VPS ni Nginx, debe seguir estas convenciones:
+
+1. **Ubicación:** crear el proyecto dentro de `frontend/` con su propio `frontend/package.json` y `frontend/package-lock.json`.
+2. **Carpeta de salida:** el script `npm run build` dentro de `frontend/` debe generar los estáticos en `frontend/dist/` (estándar por defecto en Vite).
+3. **Consumo del backend con rutas relativas:** usar `/api/v1/arena/...` (sin hardcodear `localhost:3004` ni la IP del servidor), ya que Nginx enruta `/api/` y `/health` hacia el backend en el mismo servidor evitando problemas de CORS.
+4. **Proxy en desarrollo local:** si usas Vite, configura un proxy de `/api` hacia `http://localhost:3004` en `vite.config.*`.
+
+Para los detalles de infraestructura y configuración del servidor, consulta [deploy/VPS_SETUP.md](deploy/VPS_SETUP.md).
 
 ## Flujo de Trabajo Gitflow
 
