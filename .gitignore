@@ -70,6 +70,7 @@ data/db/
 *.sw?
 .antigravity/
 .gemini/
+.ia-perfil-local.md
 
 # ==========================================
 # Sistema Operativo (macOS, Windows, Linux)
