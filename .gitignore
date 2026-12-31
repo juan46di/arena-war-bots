@@ -1,0 +1,83 @@
+# ==========================================
+# Dependencias (Node.js / TypeScript / Python)
+# ==========================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+
+# Entornos virtuales Python (en caso de usar scripts o backend Python)
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+
+# ==========================================
+# Variables de entorno y Secretos (CRÍTICO)
+# ==========================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+
+# ==========================================
+# Compilación, Builds y Cobertura de Tests
+# ==========================================
+dist/
+build/
+out/
+.next/
+.nuxt/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+
+# ==========================================
+# Logs y Archivos Temporales
+# ==========================================
+logs/
+*.log
+tmp/
+temp/
+.cache/
+
+# ==========================================
+# Bases de datos locales / Dumps
+# ==========================================
+*.sqlite
+*.db
+dump/
+data/db/
+
+# ==========================================
+# IDEs, Editores y Agentes (VS Code, Antigravity, JetBrains)
+# ==========================================
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.antigravity/
+.gemini/
+
+# ==========================================
+# Sistema Operativo (macOS, Windows, Linux)
+# ==========================================
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+*~
